@@ -1,7 +1,7 @@
 import { chromium, webkit } from 'playwright-core'
 import fs from 'node:fs'
 import path from 'node:path'
-export async function launch(engine = 'chromium') {
+export async function launch(engine = 'chromium', directory = 'dist', api) {
   const browser =
     engine === 'webkit'
       ? await webkit.launch()
@@ -18,16 +18,31 @@ export async function launch(engine = 'chromium') {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text().slice(0, 200))
+    if (m.type() === 'error' && !(api && m.text().includes('401'))) errors.push(m.text().slice(0, 200))
   })
   const base = 'https://studio.test/'
-  await page.route('**/*', (r) => {
+  await page.route('**/*', async (r) => {
     if (!r.request().url().startsWith(base)) {
       errors.push('Unexpected request')
       return r.abort()
     }
-    const file = path.resolve('dist', new URL(r.request().url()).pathname.slice(1) || 'index.html')
-    if (!file.startsWith(path.resolve('dist') + path.sep)) return r.abort()
+    if (api && r.request().url() === base + 'api/studio') {
+      const req = r.request()
+      const response = await api(
+        new Request(req.url(), {
+          method: req.method(),
+          headers: await req.allHeaders(),
+          body: req.postData(),
+        }),
+      )
+      return r.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      })
+    }
+    const file = path.resolve(directory, new URL(r.request().url()).pathname.slice(1) || 'index.html')
+    if (!file.startsWith(path.resolve(directory) + path.sep)) return r.abort()
     return r.fulfill({ path: file, headers })
   })
   await page.goto(base)

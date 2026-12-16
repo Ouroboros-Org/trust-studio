@@ -1,0 +1,67 @@
+name: Integration
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths: ['.github/workflows/**', 'package*.json', 'tsconfig.json', 'vite.config.ts', 'vercel.json', 'model/**']
+
+permissions: {}
+
+concurrency:
+  group: integration-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  full:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      # A scheduled run skips a commit that already passed. Any other result, or none, means checking it.
+      - id: last
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pass=$(gh run list -R "$GITHUB_REPOSITORY" -w "$GITHUB_WORKFLOW" -b "$GITHUB_REF_NAME" -s success -L 20 \
+            --json headSha,event -q 'map(select(.event != "pull_request"))[0].headSha // ""' || true)
+          echo "pass=$pass" >> "$GITHUB_OUTPUT"
+          echo "skip=$([ "$pass" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.last.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - if: steps.last.outputs.skip != 'true'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.last.outputs.skip != 'true'
+        timeout-minutes: 30
+        run: |
+          npm ci
+          npx playwright-core install --with-deps --only-shell chromium webkit
+          npm run verify
+      - if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ steps.last.outputs.pass }}" ]; then
+            since="Since the last pass: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/${{ steps.last.outputs.pass }}...$GITHUB_SHA"
+          else
+            since="No passing run on record."
+          fi
+          body="Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          $since"
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --label defect --search 'in:title "fails its integration check"' --json number -q '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" -R "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --label defect --title "The default branch fails its integration check" --body "$body"
+          fi
