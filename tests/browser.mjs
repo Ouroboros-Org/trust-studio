@@ -30,11 +30,41 @@ try {
     await twist(170, 220)
     await tap('Reset zoom')
   }
+  const panel = page.locator('.stage')
+  const boxBefore = await panel.boundingBox()
+  const lobe = button('Adjust Diamond Stud at Lobe')
+  const marker = await lobe.locator('span').boundingBox()
+  const origin = await lobe.boundingBox()
+  await page.mouse.move(marker.x + marker.width / 2, marker.y + marker.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(marker.x + marker.width / 2 - 9, marker.y + marker.height / 2 + 6, { steps: 5 })
+  await page.mouse.up()
+  await page.waitForFunction(
+    (x) =>
+      Math.abs(
+        document.querySelector('[aria-label="Adjust Diamond Stud at Lobe"]').getBoundingClientRect().x -
+          x,
+      ) < 1,
+    origin.x - 9,
+  )
+  assert.equal(await page.evaluate(() => window.scrollY + window.scrollX), 0)
+  await tap('Undo')
   await tap('Adjust Diamond Stud at Lobe')
+  assert.deepEqual(await panel.boundingBox(), boxBefore)
+  const handle = await button('Rotate jewellery').boundingBox()
+  const pivot = await lobe.boundingBox()
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(pivot.x + pivot.width / 2 - 36, pivot.y + pivot.height / 2 + 44, { steps: 6 })
+  await page.mouse.up()
+  assert(Math.abs(Number(await label('Rotation').inputValue()) - 90) < 3)
+  await tap('Reset fit')
   await capture('edit')
   if (engine === 'chromium') {
     await twist(180, 200)
     assert.equal(await label('Rotation').inputValue(), '9')
+    assert.equal(await label('Preview scale').inputValue(), '102')
+    await expectVisible('· 5 mm')
   }
   await tap('Move left')
   await tap('Silver')

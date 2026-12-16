@@ -470,3 +470,20 @@ dialog::backdrop {
     animation: none !important;
   }
 }
+
+html,
+body {
+  overscroll-behavior: none;
+}
+body:has(.work) {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: clip;
+}
+body:has(.work) main {
+  min-height: 0;
+  height: 100%;
+  overflow: clip;
+}

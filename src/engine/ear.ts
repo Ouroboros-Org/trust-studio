@@ -12,11 +12,6 @@ export const mirrored = (p: Point, mirror: boolean) => (mirror ? { x: 1200 - p.x
 export function sitePoint(site: Site, points: Point[], mirror: boolean) {
   return mirrored(points[sites.indexOf(site)], mirror)
 }
-export function nearest(p: Point, points: Point[], mirror: boolean) {
-  return sites.reduce((a, b) =>
-    distance(sitePoint(a, points, mirror), p) < distance(sitePoint(b, points, mirror), p) ? a : b,
-  )
-}
 export const outline =
   'M405 790 C422 746 371 691 399 639 C438 581 403 506 452 414 C473 332 489 269 524 226 C615 103 788 154 829 301 C879 473 822 659 707 778 C654 834 559 990 454 955 Q373 927 405 790Z'
 export const folds = [

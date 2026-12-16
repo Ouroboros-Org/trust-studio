@@ -1,3 +1,4 @@
+import { twist } from '../src/studio/gesture'
 import { ringPath } from '../src/engine/hoop'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -61,4 +62,23 @@ test('the tragus hoop hangs below its entry and the rear arc stops at the fold o
       assert(Math.abs(v.y - right[i].y) < 0.01)
     })
   }
+})
+
+test('pinching only adjusts the visual fit and turning across 180 degrees stays continuous', () => {
+  const p = { ...piece(1, 'Tragus'), rotation: 175 }
+  const origin = { x: 0, y: 0 }
+  const start: [typeof origin, typeof origin] = [origin, { x: 100, y: 0 }]
+  for (const [x, scale] of [
+    [15, 0.92],
+    [101, 1],
+    [122, 1.02],
+    [700, 1.08],
+  ]) {
+    const transformed = twist(p, start, [origin, { x, y: 0 }])
+    assert.equal(transformed.previewScale, scale)
+    assert.equal(transformed.mm, 9)
+  }
+  const rotated = twist(p, start, [origin, { x: 0, y: 100 }])
+  assert.equal(rotated.rotation, -95)
+  assert.equal(rotated.previewScale, 1)
 })

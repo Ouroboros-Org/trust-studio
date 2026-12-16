@@ -6,12 +6,11 @@ import {
   folds,
   outline,
   piece,
-  sitePoint,
   type Piece,
   type Side,
   type Site,
   type Point,
-  nearest,
+  sites,
   distance,
   clamp,
 } from '../engine/ear'
@@ -88,8 +87,20 @@ export function add(plan: Plan, site: Site, item: number | null): Plan {
   }
 }
 export function move(p: Piece, q: Point, stage: Frame): Piece {
-  const site = nearest(q, stage.points, stage.mirror)
-  const at = sitePoint(site, stage.points, stage.mirror)
+  const anchor = (site: Site) => anchorFor(p.item, site, stage.points, stage.mirror)
+  let site = p.site
+  const current = distance(q, anchor(site))
+  if (current > 65) {
+    let best = Math.min(65, current - 24)
+    for (const candidate of sites) {
+      const d = distance(q, anchor(candidate))
+      if (d < best) {
+        site = candidate
+        best = d
+      }
+    }
+  }
+  const at = anchor(site)
   const w = Math.min(1, 140 / Math.max(1, distance(q, at)))
   return {
     ...p,

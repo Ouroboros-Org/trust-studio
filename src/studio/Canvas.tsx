@@ -10,6 +10,8 @@ import {
   type Site,
 } from '../engine/ear'
 import { art, displayed, layer, type Frame } from '../engine/render'
+import { Move, RotateCw } from 'lucide-react'
+import { bearing, turn, midpoint, twist } from './gesture'
 import { move } from './plan'
 
 type Props = {
@@ -23,7 +25,7 @@ type Props = {
   commit: (item: Piece) => void
   preview: (item?: Piece) => void
 }
-type Drag = { point: Point; original?: Piece; angle?: number; last?: Piece }
+type Drag = { point: Point; original?: Piece; pivot?: Point; start?: [Point, Point]; last?: Piece }
 const pct = (x: number) => x / 12 + '%'
 export function Canvas({ stage, items, active, targets, compare, pick, place, commit, preview }: Props) {
   const surround = useRef<HTMLCanvasElement>(null)
@@ -33,7 +35,6 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
   const [images, setImages] = useState<HTMLImageElement[]>([])
   const drag = useRef<Drag | null>(null),
     touch = useRef(new Map<number, Point>())
-  const [moving, setMoving] = useState(false)
   const home = { x: 0, y: 0, scale: 1 }
   const [view, setView] = useState(home)
   useLayoutEffect(() => setView({ x: 0, y: 0, scale: 1 }), [stage])
@@ -53,49 +54,57 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
     for (const id of cache.current.keys()) if (!items.some((p) => p.id === id)) cache.current.delete(id)
     for (const p of items) {
       let stamp = cache.current.get(p.id)
-      if (!stamp || (stamp.value !== p && (!moving || stamp.value.rotation !== p.rotation))) {
+      if (!stamp || stamp.value !== p) {
         stamp = { value: p, layer: layer(p, stage, images) }
         cache.current.set(p.id, stamp)
       }
       const l = stamp.layer
       c.drawImage(l, p.x - l.width / 2, p.y - l.height / 2)
     }
-  }, [items, stage, images, compare, moving])
-  function angle() {
+  }, [items, stage, images, compare])
+  function pair(): [Point, Point] {
     const [a, b] = touch.current.values()
-    return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+    return [a, b]
   }
   function down(e: PointerEvent<HTMLDivElement>) {
-    if ((e.target as Element).closest('.dot') || touch.current.size >= 2) return
-    const p = { x: e.clientX, y: e.clientY },
-      id = (e.target as Element).closest('button')?.dataset.id
-    const original = items.find((i) => i.id === Number(id))
-
+    const button = (e.target as Element).closest('button')
+    if (e.button !== 0 || button?.matches('.dot:not(.occupied)') || touch.current.size >= 2) return
+    const point = { x: e.clientX, y: e.clientY }
+    const item = items.find((i) => i.id === Number(button?.dataset.id))
     e.currentTarget.setPointerCapture(e.pointerId)
-    touch.current.set(e.pointerId, p)
-    if (touch.current.size === 1) drag.current = { point: p, original }
-    else {
-      const item = !compare && !targets ? (drag.current?.original ?? active) : undefined
-      if (item && item.item !== null)
-        drag.current = { point: p, original: item, angle: angle() - item.rotation }
-      else drag.current = { point: p }
+    touch.current.set(e.pointerId, point)
+    if (touch.current.size === 1) {
+      let pivot: Point | undefined
+      if (item && button?.matches('.turn')) {
+        const box = e.currentTarget.getBoundingClientRect()
+        pivot = { x: box.left + (item.x * box.width) / 1200, y: box.top + (item.y * box.height) / 1200 }
+      }
+      drag.current = { point, original: item, pivot }
+    } else {
+      const previous = drag.current
+      const original =
+        previous?.last ?? previous?.original ?? (!compare && !targets ? active : undefined)
+      drag.current = { point, original, start: pair(), last: previous?.last }
     }
   }
+  const paint = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(paint.current), [])
   function update(e: PointerEvent) {
-    const d = drag.current
-    const before = touch.current.get(e.pointerId)
+    const d = drag.current,
+      before = touch.current.get(e.pointerId)
     if (!d || !before) return
     const q = { x: e.clientX, y: e.clientY }
     touch.current.set(e.pointerId, q)
+    const worldBox = world.current!.getBoundingClientRect()
     if (!d.original) {
       const other = [...touch.current].find(([id]) => id !== e.pointerId)?.[1]
-      const rect = world.current!.getBoundingClientRect()
-      const cx = rect.left + rect.width / 2 - view.x,
-        cy = rect.top + rect.height / 2 - view.y
+      const cx = worldBox.left + worldBox.width / 2 - view.x,
+        cy = worldBox.top + worldBox.height / 2 - view.y
       const ratio = other ? distance(q, other) / Math.max(1, distance(before, other)) : 1
+      const width = world.current!.offsetWidth
       setView((v) => {
         const scale = clamp(v.scale * ratio, 1, 3)
-        const limit = ((scale - 1) * world.current!.offsetWidth) / 2
+        const limit = ((scale - 1) * width) / 2
         const x = other ? other.x - cx : 0,
           y = other ? other.y - cy : 0
         return {
@@ -106,30 +115,47 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
       })
       return
     }
-    if (d.angle !== undefined && touch.current.size === 2)
-      d.last = { ...d.original, rotation: Math.round(((angle() - d.angle + 900) % 360) - 180) }
-    else if (touch.current.size === 1 && distance(d.point, q) > 3) {
-      const k = 1200 / world.current!.getBoundingClientRect().width
-      d.last = move(
-        d.original,
-        { x: d.original.x + (q.x - d.point.x) * k, y: d.original.y + (q.y - d.point.y) * k },
-        stage,
-      )
+    const p = d.original
+    if (d.start && touch.current.size === 2) {
+      const current = pair()
+      const transformed = p.item === null ? p : twist(p, d.start, current)
+      d.last = translate(transformed, midpoint(...d.start), midpoint(...current))
+    } else if (distance(q, d.point) > 3 || d.last) {
+      if (d.pivot) {
+        if (distance(q, d.pivot) < 9) return
+        d.last = { ...p, rotation: turn(p.rotation + bearing(d.pivot, q) - bearing(d.pivot, d.point)) }
+      } else d.last = translate(p, d.point, q)
     } else return
-    setMoving(true)
-    preview(d.last)
+    function translate(value: Piece, from: Point, to: Point) {
+      const k = 1200 / worldBox.width
+      return move(value, { x: value.x + (to.x - from.x) * k, y: value.y + (to.y - from.y) * k }, stage)
+    }
+    if (!paint.current)
+      paint.current = requestAnimationFrame(() => {
+        paint.current = 0
+        preview(drag.current?.last)
+      })
   }
   function end(e: PointerEvent) {
     if (!touch.current.delete(e.pointerId)) return
     const d = drag.current
     if (!d) return
-    drag.current = null
+    if (e.type === 'pointerup' && touch.current.size) {
+      const [point] = touch.current.values()
+      drag.current = { point, original: d.last ?? d.original, last: d.last }
+      return
+    }
     touch.current.clear()
-    setMoving(false)
+    drag.current = null
+    cancelAnimationFrame(paint.current)
+    paint.current = 0
     preview()
-    if (e.type === 'pointerup') {
-      if (d.last) commit(d.last)
-      else if (d.original) pick(d.original)
+    if (e.type !== 'pointerup') return
+    if (d.last) commit(d.last)
+    else if (d.original) {
+      if (d.pivot) commit({ ...d.original, rotation: turn(d.original.rotation + 15) })
+      else if (targets) place(d.original.site)
+      else pick(d.original)
     }
   }
   return (
@@ -163,12 +189,18 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
                   transformOrigin: '0 0',
                 }}
                 title={site}
+                data-id={existing?.id}
                 aria-label={'Place at ' + site}
-                onClick={() => place(site)}
+                onClick={(e) => {
+                  if (!existing || e.detail === 0) place(site)
+                }}
               >
                 <i />
                 {existing && items.length <= 3 && (
-                  <span className={p.x < 600 ? 'left' : ''}>{site}</span>
+                  <span className={p.x < 600 ? 'left' : ''}>
+                    <Move />
+                    {site}
+                  </span>
                 )}
               </button>
             )
@@ -194,12 +226,45 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
                   if (e.detail === 0) pick(item)
                 }}
               >
-                {!moving && (selected || (!active && items.length <= 3)) && (
-                  <span className={p.x < 600 ? 'left' : ''}>{item.site}</span>
+                {(selected || (!active && (items.length <= 3 || item === items.at(-1)))) && (
+                  <span className={p.x < 600 ? 'left' : ''}>
+                    <Move />
+                    {item.site}
+                  </span>
                 )}
               </button>
             )
           })}
+        {!compare && active && active.item !== null && (
+          <button
+            type="button"
+            className="turn"
+            data-id={active.id}
+            aria-label="Rotate jewellery"
+            title="Drag to rotate or tap for 15°"
+            style={{
+              left: pct(active.x),
+              top: pct(active.y),
+              scale: String(1 / view.scale),
+              transformOrigin: '0 0',
+              transform:
+                'translate(-50%, -50%) rotate(' +
+                active.rotation +
+                'deg) translate(' +
+                (active.x < 600 ? 44 : -44) +
+                'px,' +
+                (active.y < 395 || active.y > 810 ? 36 : -36) +
+                'px) rotate(' +
+                -active.rotation +
+                'deg)',
+            }}
+            onClick={(e) => {
+              if (e.detail === 0) commit({ ...active, rotation: turn(active.rotation + 15) })
+            }}
+          >
+            <RotateCw />
+          </button>
+        )}
       </div>
       {view.scale > 1 && (
         <button className="glass resetView" aria-label="Reset zoom" onClick={() => setView(home)}>
