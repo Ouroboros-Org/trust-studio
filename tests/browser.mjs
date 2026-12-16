@@ -26,6 +26,10 @@ async function twist(x, y) {
 }
 try {
   await ready()
+  if (engine === 'chromium') {
+    await twist(170, 220)
+    await tap('Reset zoom')
+  }
   await tap('Adjust Diamond Stud at Lobe')
   await capture('edit')
   if (engine === 'chromium') {
@@ -48,6 +52,7 @@ try {
   await tap('2D map')
   await tap('Place at Lobe')
   await tap('Place at Conch')
+  assert.equal(await page.locator('.occupied').count(), 2)
   await capture('map')
   await tap('Book appointment')
   await tap('Next week')
@@ -71,6 +76,7 @@ try {
   const data = fs.readFileSync(await (await dl).path(), 'utf8')
   assert(data.includes('BEGIN:VEVENT') && !data.includes('Demo person'))
   await tap('Close')
+  await page.locator('.entry').first().waitFor()
   await page.reload()
   await tap('Clients')
   await page.locator('.entry').first().tap()
@@ -84,7 +90,8 @@ try {
   await tap('Delete appointment')
   await tap('Delete booking')
   await dialog.waitFor({ state: 'hidden' })
-  assert.equal(await page.locator('.entry').count(), 0)
+  await page.locator('.entry').waitFor({ state: 'detached' })
+  await page.getByText('No appointments yet.').waitFor()
   assert(!requests.some((r) => r.endsWith('ear.onnx')))
   console.log(
     'Fitting, marks, booking, local storage, share fallback, ICS, rescheduling and deletion passed',

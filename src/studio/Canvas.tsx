@@ -1,5 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { distance, sitePoint, sites, titleFor, type Piece, type Point, type Site } from '../engine/ear'
+import {
+  clamp,
+  distance,
+  sitePoint,
+  sites,
+  titleFor,
+  type Piece,
+  type Point,
+  type Site,
+} from '../engine/ear'
 import { art, displayed, layer, type Frame } from '../engine/render'
 import { move } from './plan'
 
@@ -25,6 +34,9 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
   const drag = useRef<Drag | null>(null),
     touch = useRef(new Map<number, Point>())
   const [moving, setMoving] = useState(false)
+  const home = { x: 0, y: 0, scale: 1 }
+  const [view, setView] = useState(home)
+  useLayoutEffect(() => setView({ x: 0, y: 0, scale: 1 }), [stage])
   const cache = useRef(new Map<number, { value: Piece; layer: HTMLCanvasElement }>())
   useEffect(() => {
     Promise.all(art).then(setImages)
@@ -54,25 +66,46 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
     return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
   }
   function down(e: PointerEvent<HTMLDivElement>) {
-    if (targets || compare || touch.current.size >= 2) return
+    if ((e.target as Element).closest('.dot') || touch.current.size >= 2) return
     const p = { x: e.clientX, y: e.clientY },
       id = (e.target as Element).closest('button')?.dataset.id
     const original = items.find((i) => i.id === Number(id))
-    if (!original && !active) return
+
     e.currentTarget.setPointerCapture(e.pointerId)
     touch.current.set(e.pointerId, p)
     if (touch.current.size === 1) drag.current = { point: p, original }
     else {
-      const item = drag.current?.original ?? active
+      const item = !compare && !targets ? (drag.current?.original ?? active) : undefined
       if (item && item.item !== null)
         drag.current = { point: p, original: item, angle: angle() - item.rotation }
+      else drag.current = { point: p }
     }
   }
   function update(e: PointerEvent) {
     const d = drag.current
-    if (!d?.original || !touch.current.has(e.pointerId)) return
+    const before = touch.current.get(e.pointerId)
+    if (!d || !before) return
     const q = { x: e.clientX, y: e.clientY }
     touch.current.set(e.pointerId, q)
+    if (!d.original) {
+      const other = [...touch.current].find(([id]) => id !== e.pointerId)?.[1]
+      const rect = world.current!.getBoundingClientRect()
+      const cx = rect.left + rect.width / 2 - view.x,
+        cy = rect.top + rect.height / 2 - view.y
+      const ratio = other ? distance(q, other) / Math.max(1, distance(before, other)) : 1
+      setView((v) => {
+        const scale = clamp(v.scale * ratio, 1, 3)
+        const limit = ((scale - 1) * world.current!.offsetWidth) / 2
+        const x = other ? other.x - cx : 0,
+          y = other ? other.y - cy : 0
+        return {
+          scale,
+          x: clamp(x + ((v.x - x) * scale) / v.scale + (other ? 0 : q.x - before.x), -limit, limit),
+          y: clamp(y + ((v.y - y) * scale) / v.scale + (other ? 0 : q.y - before.y), -limit, limit),
+        }
+      })
+      return
+    }
     if (d.angle !== undefined && touch.current.size === 2)
       d.last = { ...d.original, rotation: Math.round(((angle() - d.angle + 900) % 360) - 180) }
     else if (touch.current.size === 1 && distance(d.point, q) > 3) {
@@ -104,6 +137,7 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
       <canvas className="surround" ref={surround} width="100" height="100" />
       <div
         className="world"
+        style={{ transform: 'translate(' + view.x + 'px,' + view.y + 'px) scale(' + view.scale + ')' }}
         ref={world}
         onPointerDown={down}
         onPointerMove={update}
@@ -116,17 +150,26 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
         {!compare &&
           targets &&
           sites.map((site) => {
-            const p = sitePoint(site, stage.points, stage.mirror)
+            const existing = items.find((item) => item.site === site)
+            const p = existing ?? sitePoint(site, stage.points, stage.mirror)
             return (
               <button
-                className="dot"
+                className={'dot' + (existing ? ' occupied' : '')}
                 key={site}
-                style={{ left: pct(p.x), top: pct(p.y) }}
+                style={{
+                  left: pct(p.x),
+                  top: pct(p.y),
+                  scale: String(1 / view.scale),
+                  transformOrigin: '0 0',
+                }}
                 title={site}
                 aria-label={'Place at ' + site}
                 onClick={() => place(site)}
               >
                 <i />
+                {existing && items.length <= 3 && (
+                  <span className={p.x < 600 ? 'left' : ''}>{site}</span>
+                )}
               </button>
             )
           })}
@@ -140,7 +183,12 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
                 key={item.id}
                 className={'jewel' + (selected ? ' selected' : '')}
                 data-id={item.id}
-                style={{ left: pct(p.x), top: pct(p.y) }}
+                style={{
+                  left: pct(p.x),
+                  top: pct(p.y),
+                  scale: String(1 / view.scale),
+                  transformOrigin: '0 0',
+                }}
                 aria-label={'Adjust ' + titleFor(item.item) + ' at ' + item.site}
                 onClick={(e) => {
                   if (e.detail === 0) pick(item)
@@ -153,6 +201,11 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
             )
           })}
       </div>
+      {view.scale > 1 && (
+        <button className="glass resetView" aria-label="Reset zoom" onClick={() => setView(home)}>
+          {Math.round(view.scale * 100)}%
+        </button>
+      )}
     </>
   )
 }

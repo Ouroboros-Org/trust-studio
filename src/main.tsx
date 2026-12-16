@@ -20,6 +20,7 @@ const tabs = [
 function App({ photo }: { photo: Photo }) {
   const [state, save] = useState(() => historyOf(start(photo, true)))
   const [tab, go] = useState('Fitting')
+  const [bookedDay, booked] = useState<string>()
   const [clear, ask] = useState(false)
   const [msg, setMsg] = useState('')
   const timer = useRef(0)
@@ -91,7 +92,9 @@ function App({ photo }: { photo: Photo }) {
           back={() => go('Fitting')}
           fresh={fresh}
           notice={notice}
-          finish={() => {
+          initialDay={bookedDay}
+          finish={(day) => {
+            booked(day)
             save(historyOf(start(photo)))
             go('Calendar')
           }}

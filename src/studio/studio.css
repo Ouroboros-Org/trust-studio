@@ -144,7 +144,7 @@
   border: 1.5px solid white;
   box-shadow: 0 0 0 5px #fff3;
 }
-.jewel span {
+:is(.jewel, .occupied) span {
   position: absolute;
   left: calc(100% + 28px);
   font-size: 14px;
@@ -157,7 +157,7 @@
   color: white;
   pointer-events: auto;
 }
-.jewel span:before {
+:is(.jewel, .occupied) span:before {
   content: '';
   width: 36px;
   border-top: 1px solid #ffffffc9;
@@ -165,11 +165,11 @@
   top: 50%;
   right: 100%;
 }
-.jewel .left {
+:is(.jewel, .occupied) .left {
   left: auto;
   right: calc(100% + 28px);
 }
-.jewel .left:before {
+:is(.jewel, .occupied) .left:before {
   left: 100%;
 }
 .jewel.selected span {
@@ -422,16 +422,16 @@
   font-size: 14px;
 }
 @container (max-width:630px) {
-  .jewel span {
+  :is(.jewel, .occupied) span {
     font-size: 12px;
     padding: 6px 9px;
     left: calc(100% + 11px);
   }
-  .jewel .left {
+  :is(.jewel, .occupied) .left {
     left: auto;
     right: calc(100% + 11px);
   }
-  .jewel span:before {
+  :is(.jewel, .occupied) span:before {
     width: 17px;
   }
   .sources button {
@@ -449,7 +449,7 @@
   .source svg {
     width: 16px;
   }
-  .jewel span {
+  :is(.jewel, .occupied) span {
     font-size: 11px;
   }
 }
@@ -867,7 +867,44 @@
     top: 0;
     mask-image: linear-gradient(90deg, transparent 0%, black 9%, black 91%, transparent 100%);
   }
-  .stage .jewel span {
+  .stage :is(.jewel, .occupied) span {
+    display: none;
+  }
+}
+
+.resetView {
+  position: absolute;
+  left: var(--pad);
+  top: 45%;
+  z-index: 2;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.dot:not(.occupied) i {
+  width: 14px;
+  height: 14px;
+  background: #ffffffa8;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 5px #1a08099e;
+}
+.dot.occupied i {
+  width: 22px;
+  height: 22px;
+  background: #ff7a00;
+}
+.dot.occupied span {
+  pointer-events: none;
+}
+@container (max-width:364px) {
+  .stageTop {
+    gap: 6px;
+    left: 10px;
+    right: 10px;
+  }
+  .stageTop .icon {
+    width: 38px;
+  }
+  .stageTop .sample {
     display: none;
   }
 }

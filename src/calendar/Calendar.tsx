@@ -27,7 +27,8 @@ type Props = {
   tab: string
   plan: Plan
   back: () => void
-  finish: () => void
+  initialDay?: string
+  finish: (day: string) => void
   notice: (msg: string) => void
   fresh: () => void
 }
@@ -271,7 +272,7 @@ function Details({
     </Sheet>
   )
 }
-export function Calendar({ tab, plan, back, finish, notice, fresh }: Props) {
+export function Calendar({ tab, plan, back, finish, notice, fresh, initialDay }: Props) {
   const [entries, put] = useState<Entry[]>([]),
     [loading, load] = useState(true),
     [error, report] = useState('')
@@ -279,7 +280,7 @@ export function Calendar({ tab, plan, back, finish, notice, fresh }: Props) {
   const [selected, select] = useState<Booking>(),
     [confirmed, confirm] = useState(false),
     [busy, wait] = useState(false)
-  const [day, changeDay] = useState(now().day),
+  const [day, changeDay] = useState(initialDay ?? now().day),
     [query, search] = useState('')
   const [image, photo] = useState<string>(),
     [include, attach] = useState(plan.map || !!plan.photo.sample)
@@ -567,16 +568,17 @@ export function Calendar({ tab, plan, back, finish, notice, fresh }: Props) {
           justSaved={confirmed}
           close={() => {
             select(undefined)
-            if (tab === 'Book') finish()
+            if (tab === 'Book') finish(selected.day)
           }}
           edit={() => edit(selected)}
           notice={notice}
           remove={async () => {
             await erase(selected)
+            put((all) => all.filter((b) => b.id !== selected.id))
             select(undefined)
             await refresh()
             notice('Booking deleted')
-            if (tab === 'Book') finish()
+            if (tab === 'Book') finish(selected.day)
           }}
         />
       )}
