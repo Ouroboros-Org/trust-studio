@@ -1,0 +1,77 @@
+# Input for dna/setup.py. Fill the {{...}} values and review the decisions below,
+# then run `python3 dna/setup.py`. Setup removes this folder when it finishes;
+# the handbook's GitHub-configuration page describes the result.
+
+[project]
+name = "{{project name}}"
+description = "{{one sentence on what the project is for}}"
+
+[planning]
+# Horizon milestones, from soon to some time: soon, after, later, some time.
+# Setup names them in the handbook pages that describe the horizons.
+horizons = ["0.0.1", "0.0.2", "0.1.x", "1.x.x"]
+# The planning Project. An empty title means "<project name> planning".
+project_title = ""
+
+[wiki]
+# "auto" uses the repository's GitHub Wiki when its Git repository is reachable,
+# otherwise the wiki/ folder. "native" or "folder" fixes the choice.
+mode = "auto"
+
+# Labels that setup creates. Unlisted labels that no Issue or pull request uses are removed.
+[[labels]]
+name = "defect"
+color = "d73a4a"
+description = "Behavior differs from what is expected"
+
+[[labels]]
+name = "improvement"
+color = "a2eeef"
+description = "A new or better result"
+
+[[labels]]
+name = "kept open"
+color = "fbca04"
+description = "Open on purpose; the reason is in a comment"
+
+[[labels]]
+name = "delivery: pending"
+color = "c5def5"
+description = "Merged; delivery is not verified yet"
+
+# The planning Project's fields. Status describes planning readiness, not execution.
+# "Done" keeps its built-in option ID, so the Project's closed and merged automations keep working.
+[board]
+status_options = [
+  { name = "Needs refinement", color = "GRAY", description = "Triaged; research and preparation remain" },
+  { name = "Needs decision", color = "YELLOW", description = "An open question in the Issue blocks readiness" },
+  { name = "Ready", color = "GREEN", description = "Bounded acceptance, known checks, dependencies satisfied" },
+  { name = "Handed off", color = "BLUE", description = "The Issue or pull request owns execution" },
+  { name = "Done", color = "PURPLE", description = "Closed" },
+]
+priority_options = [
+  { name = "High", color = "RED", description = "Deserves earlier attention; the reason is on the entry" },
+  { name = "Normal", color = "GRAY", description = "" },
+  { name = "Low", color = "BLUE", description = "Can wait; the entry says what would bring it forward" },
+]
+
+# The planning Project's views. {soon} is the first horizon milestone.
+[[board.views]]
+name = "Backlog"
+layout = "TABLE_LAYOUT"
+filter = 'is:open -milestone:"{soon}"'
+
+[[board.views]]
+name = "Needs decision"
+layout = "TABLE_LAYOUT"
+filter = 'is:open status:"Needs decision"'
+
+[[board.views]]
+name = "Ready to start"
+layout = "TABLE_LAYOUT"
+filter = "is:open status:Ready"
+
+[[board.views]]
+name = "Current cycle"
+layout = "BOARD_LAYOUT"
+filter = 'milestone:"{soon}"'
