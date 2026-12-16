@@ -14,5 +14,5 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["src", "server", "api", "tests/*.ts", "vite.config.ts"]
+  "include": ["src", "server", "api", "tests/*.ts", "shared", "vite.config.ts"]
 }
