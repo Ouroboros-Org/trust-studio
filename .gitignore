@@ -15,3 +15,11 @@ id_ed25519
 
 .DS_Store
 Thumbs.db
+
+node_modules/
+dist/
+.vercel/
+public/scan/
+test-results/
+*.tsbuildinfo
+coverage/
