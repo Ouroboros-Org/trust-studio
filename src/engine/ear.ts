@@ -57,17 +57,41 @@ export type Piece = Point & {
   item: number | null
   site: Site
   mm: number
+  previewScale: number
   rotation: number
   metal: 'Gold' | 'Silver' | 'Rose'
+}
+export function anchorFor(item: number | null, site: Site, points: Point[], mirror: boolean) {
+  const centre = sitePoint(site, points, mirror)
+  if (item === null || products[item].kind !== 'Hoops') return centre
+  const k = clamp(distance(points[12], points[15]) / 802, 0.8, 1.22)
+  const dx = (mirror ? -1 : 1) * k
+  if (site === 'Tragus') return { x: centre.x - 7 * dx, y: centre.y + 23 * k }
+  if (site === 'Conch') return { x: centre.x + 74 * dx, y: centre.y + 34 * k }
+  return centre
+}
+
+export function replaceItem(p: Piece, item: number | null, points: Point[], mirror: boolean) {
+  const a = anchorFor(p.item, p.site, points, mirror),
+    b = anchorFor(item, p.site, points, mirror)
+  return {
+    ...p,
+    item,
+    x: p.x + b.x - a.x,
+    y: p.y + b.y - a.y,
+    mm: item === null ? 4 : products[item].mm,
+    previewScale: 1,
+  }
 }
 let serial = 0
 export const piece = (item: number | null, site: Site, points = anchors, mirror = false): Piece => ({
   id: ++serial,
   item,
   site,
-  ...sitePoint(site, points, mirror),
+  ...anchorFor(item, site, points, mirror),
   mm: item === null ? 4 : products[item].mm,
   rotation: 0,
+  previewScale: 1,
   metal: 'Gold',
 })
 export function demoStack() {

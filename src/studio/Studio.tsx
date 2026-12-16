@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import {
   money,
-  products,
+  replaceItem,
   sites,
   srcFor,
   titleFor,
@@ -138,7 +138,7 @@ export function Studio({ state, save, book, notice }: Props) {
     setCompare(false)
     if (action.mode === 'replace') {
       const original = items.find((p) => p.id === action.id)!
-      change({ ...original, item: id, mm: products[id].mm })
+      change(replaceItem(original, id, stage.points, stage.mirror))
       act({ mode: 'adjust', id: original.id })
     } else if (action.mode === 'choose') {
       commit(add(plan, action.site, id))

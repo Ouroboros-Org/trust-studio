@@ -1,5 +1,7 @@
 import {
   anchors,
+  anchorFor,
+  replaceItem,
   demoStack,
   folds,
   outline,
@@ -67,7 +69,7 @@ export function withPhoto(plan: Plan, photo: Photo, side: Side) {
   } else if (!plan.untouched) {
     result.items = plan.items.map((p) => ({
       ...p,
-      ...sitePoint(p.site, landmarks(result), side === 'Right'),
+      ...anchorFor(p.item, p.site, landmarks(result), side === 'Right'),
     }))
   }
   return result
@@ -79,7 +81,9 @@ export function add(plan: Plan, site: Site, item: number | null): Plan {
     ...plan,
     untouched: false,
     items: same
-      ? plan.items.map((p) => (p === same ? { ...p, item, mm: value.mm } : p))
+      ? plan.items.map((p) =>
+          p === same ? replaceItem(p, item, landmarks(plan), plan.side === 'Right') : p,
+        )
       : [...plan.items, value],
   }
 }

@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Trash2 } from 'lucide-react'
-import { sitePoint, sites, srcFor, titleFor, type Piece } from '../engine/ear'
+import { anchorFor, sites, srcFor, titleFor, type Piece } from '../engine/ear'
 import type { Frame } from '../engine/render'
 import { Icon } from '../ui'
 import { metals } from './atelier'
@@ -34,7 +34,7 @@ export function Adjust({ value: p, stage, change, remove, done, swap }: Props) {
             value={p.site}
             onChange={(e) => {
               const site = sites.find((s) => s === e.target.value)!
-              update({ site, ...sitePoint(site, stage.points, stage.mirror) })
+              update({ site, ...anchorFor(p.item, site, stage.points, stage.mirror) })
             }}
           >
             {sites.map((s) => (
