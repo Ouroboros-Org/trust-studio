@@ -56,9 +56,14 @@ export async function handle(
         digest(secret),
         hash,
       ])
-      return send(200, { studio: accounts[hash] }, secret)
+      return send(200, { studio: accounts[hash], context: digest('tab:' + secret) }, secret)
     }
     if (!token) return unauthorized()
+    // A login in another tab replaces the cookie. Never submit the previous
+    // studio's draft under a different staff session.
+    const context = digest('tab:' + token)
+    if (input.action !== 'status' && request.headers.get('x-studio-context') !== context)
+      return send(401, { error: 'Staff session changed. Sign in again.' })
     if (input.action === 'logout') {
       await query('DELETE FROM studio_sessions WHERE token_hash=$1', [digest(token)])
       return send(200, {}, '')
@@ -71,13 +76,13 @@ export async function handle(
     if (!studio || typeof studio !== 'string') return unauthorized()
     switch (input.action) {
       case 'status':
-        return send(200, { studio })
+        return send(200, { studio, context })
       case 'list': {
         const rows = await query(
           "SELECT (details-'notes') || " +
             identity +
-            ' AS value FROM studio_bookings WHERE studio=$1 ORDER BY day, lower(period)',
-          [studio],
+            ' AS value FROM studio_bookings WHERE studio=$1 AND id>$2 ORDER BY id LIMIT 250',
+          [studio, input.after ?? '00000000-0000-0000-0000-000000000000'],
         )
         return send(
           200,

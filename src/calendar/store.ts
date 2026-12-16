@@ -5,10 +5,11 @@ export const shared = import.meta.env.VITE_STUDIO_MODE === 'shared'
 export const zone = import.meta.env.VITE_STUDIO_TIMEZONE || 'Europe/Berlin'
 export const now = () => nowIn(zone)
 
+let context = ''
 export async function remote<T>(command: Command): Promise<T> {
   const res = await fetch('/api/studio', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Studio-Context': context },
     cache: 'no-store',
     body: JSON.stringify(command),
   })
@@ -17,6 +18,7 @@ export async function remote<T>(command: Command): Promise<T> {
     throw Error('Studio service unavailable.')
   const result = await res.json()
   if (!res.ok) throw Error(result.error || 'Could not reach this studio.')
+  if (command.action === 'login' || command.action === 'status') context = result.context
   return result
 }
 function database(): Promise<IDBDatabase> {
@@ -56,9 +58,17 @@ async function local<T>(
     db.close()
   }
 }
+async function sharedList() {
+  const entries: Entry[] = []
+  for (;;) {
+    const rows = await remote<Entry[]>({ action: 'list', after: entries.at(-1)?.id })
+    entries.push(...rows)
+    if (rows.length < 250) return entries
+  }
+}
 export const list = () =>
   shared
-    ? remote<Entry[]>({ action: 'list' })
+    ? sharedList()
     : local<Entry[]>('readonly', (tx, set) => {
         const rows = tx.objectStore('entries').getAll()
         rows.onsuccess = () => set(rows.result)

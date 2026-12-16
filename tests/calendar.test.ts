@@ -26,11 +26,21 @@ test('real PostgreSQL schema enforces isolated, non-overlapping studio bookings 
     second = key(),
     keys = { [digest(first)]: 'studio1', [digest(second)]: 'studio2' }
   const origin = 'https://test.example'
-  const call = (body: unknown, cookie = '', site = origin) =>
+  const call = (
+    body: unknown,
+    cookie = '',
+    site = origin,
+    context = digest('tab:' + cookie.split('=')[1]),
+  ) =>
     handle(
       new Request(origin + '/api/studio', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: site, cookie },
+        headers: {
+          'content-type': 'application/json',
+          origin: site,
+          cookie,
+          'x-studio-context': context,
+        },
         body: JSON.stringify(body),
       }),
       query,
@@ -48,6 +58,7 @@ test('real PostgreSQL schema enforces isolated, non-overlapping studio bookings 
     b = await login(second)
   assert.equal((await call({ action: 'list' })).status, 401)
   assert.equal((await call({ action: 'list' }, a, 'https://different.example')).status, 403)
+  assert.equal((await call({ action: 'list' }, b, origin, digest('tab:' + a.split('=')[1]))).status, 401)
   const id = randomUUID()
   const value = {
     id,
@@ -83,4 +94,25 @@ test('real PostgreSQL schema enforces isolated, non-overlapping studio bookings 
   assert.equal((await call({ action: 'list' }, a)).status, 401)
   delete keys[digest(second)]
   assert.equal((await call({ action: 'list' }, b)).status, 401)
+})
+
+test('calendar invites preserve studio time across daylight saving and omit personal details', async () => {
+  const { eventFile, message } = await import('../src/calendar/export')
+  const b = {
+    id: randomUUID(),
+    client: 'Only staff',
+    notes: 'secret',
+    contact: 'private',
+    day: '2032-07-14',
+    minute: 600,
+    duration: 30,
+    items: [{ name: 'Hoop', site: 'Lobe', metal: 'Gold', price: 65, mm: 8 }],
+    revision: 1,
+    side: 'Left' as const,
+    map: false,
+  }
+  const ics = eventFile(b, 'Europe/Berlin')
+  assert.match(ics, /DTSTART:20320714T080000Z/)
+  assert.match(eventFile({ ...b, day: '2032-01-14' }, 'Europe/Berlin'), /DTSTART:20320114T090000Z/)
+  assert.doesNotMatch(ics + message(b, 'Europe/Berlin'), /Only staff|private|secret/)
 })

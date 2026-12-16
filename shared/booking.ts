@@ -39,7 +39,7 @@ export const command = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('login'), key: z.string().regex(/^[a-f0-9]{64}$/) }),
   z.strictObject({ action: z.literal('logout') }),
   z.strictObject({ action: z.literal('status') }),
-  z.strictObject({ action: z.literal('list') }),
+  z.strictObject({ action: z.literal('list'), after: id.optional() }),
   z.strictObject({ action: z.literal('get'), id }),
   z.strictObject({ action: z.literal('save'), value: booking }),
   z.strictObject({ action: z.literal('delete'), id, revision }),
