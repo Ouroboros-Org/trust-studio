@@ -862,3 +862,12 @@
     font-size: 11px;
   }
 }
+@media (max-height: 550px) and (orientation: landscape) {
+  .world {
+    top: 0;
+    mask-image: linear-gradient(90deg, transparent 0%, black 9%, black 91%, transparent 100%);
+  }
+  .stage .jewel span {
+    display: none;
+  }
+}
