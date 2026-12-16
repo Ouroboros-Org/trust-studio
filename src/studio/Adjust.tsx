@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, Trash2 } from 'lucide-react'
-import { sitePoint, sites, srcFor, titleFor, type Piece } from '../engine/ear'
+import { anchorFor, sites, srcFor, titleFor, type Piece } from '../engine/ear'
 import type { Frame } from '../engine/render'
 import { Icon } from '../ui'
 import { metals } from './atelier'
+import { sizeLimit } from './gesture'
 import { move } from './plan'
 
 type Props = {
@@ -19,7 +20,10 @@ export function Adjust({ value: p, stage, change, remove, done, swap }: Props) {
     <div className="adjust">
       <header>
         {p.item !== null && <img src={srcFor(p.item)} alt="" />}
-        <h2>{titleFor(p.item)}</h2>
+        <h2>
+          {titleFor(p.item)}
+          {p.item !== null && <small> · {p.mm} mm</small>}
+        </h2>
         <button className="text" onClick={swap}>
           {p.item === null ? 'Add jewellery' : 'Swap'}
         </button>
@@ -34,7 +38,7 @@ export function Adjust({ value: p, stage, change, remove, done, swap }: Props) {
             value={p.site}
             onChange={(e) => {
               const site = sites.find((s) => s === e.target.value)!
-              update({ site, ...sitePoint(site, stage.points, stage.mirror) })
+              update({ site, ...anchorFor(p.item, site, stage.points, stage.mirror) })
             }}
           >
             {sites.map((s) => (
@@ -60,15 +64,15 @@ export function Adjust({ value: p, stage, change, remove, done, swap }: Props) {
         {p.item !== null && (
           <div className="sliderGrid">
             <label>
-              Size <b>{p.mm} mm</b>
+              Preview <b>{Math.round(p.previewScale * 100)}%</b>
               <input
                 type="range"
-                min="2"
-                max="14"
-                step=".5"
-                value={p.mm}
-                aria-label="Size"
-                onChange={(e) => update({ mm: +e.target.value })}
+                min={100 - sizeLimit}
+                max={100 + sizeLimit}
+                step={1}
+                value={Math.round(p.previewScale * 100)}
+                aria-label="Preview scale"
+                onChange={(e) => update({ previewScale: +e.target.value / 100 })}
               />
             </label>
             <label>
@@ -85,7 +89,13 @@ export function Adjust({ value: p, stage, change, remove, done, swap }: Props) {
           </div>
         )}
         <div className="nudge">
-          <small>{p.item === null ? 'Move point' : 'Twist to rotate'}</small>
+          {p.item !== null && (p.previewScale !== 1 || p.rotation !== 0) ? (
+            <button className="text resetSize" onClick={() => update({ previewScale: 1, rotation: 0 })}>
+              Reset fit
+            </button>
+          ) : (
+            <small>{p.item === null ? 'Drag the tag' : 'Drag tag, twist or pinch'}</small>
+          )}
           {(
             [
               [ArrowLeft, -1, 0, 'left'],

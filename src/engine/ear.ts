@@ -12,11 +12,6 @@ export const mirrored = (p: Point, mirror: boolean) => (mirror ? { x: 1200 - p.x
 export function sitePoint(site: Site, points: Point[], mirror: boolean) {
   return mirrored(points[sites.indexOf(site)], mirror)
 }
-export function nearest(p: Point, points: Point[], mirror: boolean) {
-  return sites.reduce((a, b) =>
-    distance(sitePoint(a, points, mirror), p) < distance(sitePoint(b, points, mirror), p) ? a : b,
-  )
-}
 export const outline =
   'M405 790 C422 746 371 691 399 639 C438 581 403 506 452 414 C473 332 489 269 524 226 C615 103 788 154 829 301 C879 473 822 659 707 778 C654 834 559 990 454 955 Q373 927 405 790Z'
 export const folds = [
@@ -57,25 +52,46 @@ export type Piece = Point & {
   item: number | null
   site: Site
   mm: number
+  previewScale: number
   rotation: number
   metal: 'Gold' | 'Silver' | 'Rose'
+}
+export function anchorFor(item: number | null, site: Site, points: Point[], mirror: boolean) {
+  const centre = sitePoint(site, points, mirror)
+  if (item === null || products[item].kind !== 'Hoops') return centre
+  const k = clamp(distance(points[12], points[15]) / 802, 0.8, 1.22)
+  const dx = (mirror ? -1 : 1) * k
+  if (site === 'Flat') return { x: centre.x + 14 * dx, y: centre.y - 62 * k }
+  if (site === 'Tragus') return { x: centre.x - 7 * dx, y: centre.y + 23 * k }
+  if (site === 'Conch') return { x: centre.x + 74 * dx, y: centre.y + 34 * k }
+  return centre
+}
+
+export function replaceItem(p: Piece, item: number | null, points: Point[], mirror: boolean) {
+  const a = anchorFor(p.item, p.site, points, mirror),
+    b = anchorFor(item, p.site, points, mirror)
+  return {
+    ...p,
+    item,
+    x: b.x + (p.x - a.x),
+    y: b.y + (p.y - a.y),
+    mm: item === null ? 4 : products[item].mm,
+    previewScale: 1,
+  }
 }
 let serial = 0
 export const piece = (item: number | null, site: Site, points = anchors, mirror = false): Piece => ({
   id: ++serial,
   item,
   site,
-  ...sitePoint(site, points, mirror),
+  ...anchorFor(item, site, points, mirror),
   mm: item === null ? 4 : products[item].mm,
   rotation: 0,
+  previewScale: 1,
   metal: 'Gold',
 })
 export function demoStack() {
-  return [
-    piece(1, 'Helix'),
-    { ...piece(2, 'Upper lobe'), x: 671, y: 752, rotation: -35 },
-    piece(0, 'Lobe'),
-  ]
+  return [piece(1, 'Helix'), { ...piece(2, 'Upper lobe'), x: 671, y: 752 }, piece(0, 'Lobe')]
 }
 export const titleFor = (item: number | null) => (item === null ? 'Placement only' : products[item].name)
 export const total = (stack: Piece[]) =>

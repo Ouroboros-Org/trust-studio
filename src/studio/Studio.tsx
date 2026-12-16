@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import {
   money,
-  products,
+  replaceItem,
   sites,
   srcFor,
   titleFor,
@@ -51,6 +51,9 @@ import {
 type Props = {
   state: History
   save: (h: History) => void
+  launch: { source?: Input; product?: number }
+  consumed: () => void
+  fresh: () => void
   book: () => void
   notice: (msg: string) => void
 }
@@ -68,7 +71,7 @@ function readSaved() {
     return []
   }
 }
-export function Studio({ state, save, book, notice }: Props) {
+export function Studio({ state, save, book, notice, launch, consumed, fresh }: Props) {
   const { current: plan } = state
   const stage = useMemo(() => scene(plan), [plan.photo, plan.map, plan.side])
   const [action, act] = useState<Action>(browse)
@@ -76,6 +79,14 @@ export function Studio({ state, save, book, notice }: Props) {
   const [compare, setCompare] = useState(false)
   const [open, show] = useState<'side' | 'sites' | 'stack'>()
   const [input, load] = useState<Input>()
+  useEffect(() => {
+    if (launch.source || launch.product !== undefined) {
+      reset()
+      if (launch.product !== undefined) act({ mode: 'pick', item: launch.product })
+      if (launch.source) load(launch.source)
+      consumed()
+    }
+  }, [launch])
   const [kind, filter] = useState('All')
   const [saved, favourite] = useState(readSaved)
   const [search, find] = useState<string>()
@@ -138,7 +149,7 @@ export function Studio({ state, save, book, notice }: Props) {
     setCompare(false)
     if (action.mode === 'replace') {
       const original = items.find((p) => p.id === action.id)!
-      change({ ...original, item: id, mm: products[id].mm })
+      change(replaceItem(original, id, stage.points, stage.mirror))
       act({ mode: 'adjust', id: original.id })
     } else if (action.mode === 'choose') {
       commit(add(plan, action.site, id))
@@ -175,6 +186,7 @@ export function Studio({ state, save, book, notice }: Props) {
           items={items}
           active={current}
           targets={targets}
+          product={action.mode === 'pick' ? action.item : null}
           compare={compare}
           pick={(p) => act({ mode: 'adjust', id: p.id })}
           place={place}
@@ -420,6 +432,16 @@ export function Studio({ state, save, book, notice }: Props) {
           >
             <ImageUp />
             Upload a photo
+          </button>
+          <button
+            className="listBtn"
+            onClick={() => {
+              show(undefined)
+              fresh()
+            }}
+          >
+            <ScanLine />
+            New fitting
           </button>
           <button className="listBtn" onClick={map}>
             <MapPin />

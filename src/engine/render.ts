@@ -3,16 +3,17 @@ import {
   clamp,
   distance,
   mirrored,
-  positions,
+  anchorFor,
   products,
-  sitePoint,
   srcFor,
   type Piece,
   type Point,
   type Shape,
+  type Site,
 } from './ear'
 import { canvas, image, sampleShape } from './fit'
 import type { Original } from './framing'
+import { projection, ringPath } from './hoop'
 import { surfaceAt } from './surface'
 import sampleUrl from './assets/ear.webp'
 import surfaceUrl from './assets/surface.png'
@@ -86,14 +87,8 @@ export function frame(photo: Photo, reverse = false) {
 }
 export type Frame = ReturnType<typeof frame>
 export const isRing = (p: Piece) => p.item !== null && products[p.item].kind === 'Hoops'
-function localAngle(p: Piece, mirror: boolean) {
-  return ((mirror ? 180 - positions[p.site][2] : positions[p.site][2]) + p.rotation) * rad
-}
 export function displayed(p: Piece, scale: number, mirror: boolean) {
-  if (!isRing(p)) return p
-  const a = localAngle(p, mirror),
-    d = p.mm * scale * 0.43
-  return { x: p.x + d * Math.cos(a), y: p.y + d * Math.sin(a) }
+  return isRing(p) ? projection(p, scale, mirror).centre : p
 }
 
 function shadow(c: CanvasRenderingContext2D, x: number, y: number, r: number, a: number, shine = false) {
@@ -109,38 +104,9 @@ function shadow(c: CanvasRenderingContext2D, x: number, y: number, r: number, a:
 // A projected circular wire, with its back arc hidden by the ear surface.
 // Layers of progressively thinner strokes give the wire bright and dark reflections.
 function hoop(c: CanvasRenderingContext2D, p: Piece, stage: Frame, gem: HTMLImageElement) {
-  const { light, mirror, z, scale, contrast } = stage
-  const a = localAngle(p, mirror),
-    cos = Math.cos(a),
-    sin = Math.sin(a)
-  const r = p.mm * scale * 0.5,
-    t = scale * (p.item === 4 ? 0.73 : 0.58)
-  const side = mirror ? 1 : -1,
-    tilt = 0.4
-  const curve = (u: number) => ({
-    x: r * (0.905 - Math.cos(u)),
-    y: side * r * tilt * (Math.sin(u) - 0.425),
-  })
-  const entry = z(p.x, p.y),
-    edge = sitePoint(p.site, stage.points, mirror)
-  const rim = clamp(scale * 4.15 - (p.x - edge.x) * cos - (p.y - edge.y) * sin, scale * 2, scale * 8)
-  const segments: Point[][] = []
-  let pen = false
-  for (let i = 0; i <= 158; i++) {
-    const u = 0.44 + (i * (Math.PI * 2 - 0.45)) / 158,
-      q = curve(u)
-    const front = (Math.sin(u) - 0.425) * r * 0.9
-    const dz = z(p.x + cos * q.x - sin * q.y, p.y + sin * q.x + cos * q.y) - entry
-    const visible =
-      (front >= -1 && (u < 0.9 || front >= Math.min(dz - 4, r * 0.26))) ||
-      (q.x > rim * 0.61 && front > dz - 8) ||
-      q.x > rim * 0.83
-    if (visible) {
-      if (!pen) segments.push([])
-      segments[segments.length - 1].push(q)
-    }
-    pen = visible
-  }
+  const { light, scale, contrast } = stage
+  const { angle: a, cos, sin, radius: r, curve, edge: rim, path, start, stop } = ringPath(p, stage)
+  const t = scale * (p.item === 4 ? 0.68 : 0.51)
   c.save()
   c.rotate(a)
   c.lineCap = 'round'
@@ -149,10 +115,8 @@ function hoop(c: CanvasRenderingContext2D, p: Piece, stage: Frame, gem: HTMLImag
     ly = -sin * light.x + cos * light.y
   function wire(w: number, color: string | CanvasGradient, x = 0, y = 0) {
     c.beginPath()
-    for (const segment of segments) {
-      c.moveTo(segment[0].x + x, segment[0].y + y)
-      for (const pt of segment) c.lineTo(pt.x + x, pt.y + y)
-    }
+    c.moveTo(x, y)
+    for (const pt of path) c.lineTo(pt.x + x, pt.y + y)
     c.lineWidth = w
     c.strokeStyle = color
     c.stroke()
@@ -187,12 +151,20 @@ function hoop(c: CanvasRenderingContext2D, p: Piece, stage: Frame, gem: HTMLImag
   wire(t * 0.17, '#fff', lx * 0.6 * t, ly * 0.6 * t)
   wire(t * 0.23, '#51240999', -lx * 0.45 * t, -ly * 0.45 * t)
   if (p.item === 4) {
-    for (let i = 0; i < 9; i++) {
-      const pt = curve(0.85 + i * 0.205),
+    const end = Math.min(stop - 0.28, p.site === 'Daith' ? 3.68 : 2.7)
+    const gaps = p.site === 'Daith' ? 12 : 8
+    for (let i = 0; i <= gaps; i++) {
+      const pt = curve(start + 0.33 + (i * (end - start - 0.33)) / gaps),
         s = t * 1.39
       c.drawImage(gem, pt.x - s / 2, pt.y - s / 2, s, s)
     }
   }
+  // The return edge sits in shadow at the fold, even in a bright room.
+  const end = path.at(-1)!
+  c.globalCompositeOperation = 'source-atop'
+  shadow(c, end.x, end.y, t * 3.2, 0.86)
+  c.globalCompositeOperation = 'destination-out'
+  shadow(c, end.x, end.y, t * 1.65, 0.86)
   c.restore()
 }
 const metals = new Map<string, HTMLCanvasElement>()
@@ -221,10 +193,25 @@ function finish(img: HTMLImageElement, p: Piece) {
   metals.set(key, c.canvas)
   return c.canvas
 }
+// Orient the marquise fan along each ridge before applying the user's twist.
+const fanAngle: Record<Site, number> = {
+  Lobe: 0,
+  'Second lobe': -18,
+  'Upper lobe': -35,
+  Helix: 34,
+  'Mid helix': 74,
+  Flat: 19,
+  Conch: -62,
+  Tragus: 71,
+  'Forward helix': -55,
+  Rook: 21,
+  Daith: 43,
+  'Anti-tragus': -20,
+}
 function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImageElement) {
   const { scale, light, contrast, z } = stage
   const material = finish(img, p)
-  const d = scale * p.mm,
+  const d = scale * p.mm * p.previewScale,
     s = d / Math.max(img.width, img.height)
   const w = img.width * s,
     h = img.height * s
@@ -244,10 +231,13 @@ function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImag
     0.31 + contrast * 0.48,
   )
   c.restore()
+  c.save()
   c.translate(dx * scale * 0.6, dy * scale * 0.6)
   c.rotate(tilt)
   c.scale(1 / Math.sqrt(1 + dx * dx + dy * dy), 1)
-  c.rotate(-tilt + p.rotation * rad)
+  const offset = p.item === 2 ? fanAngle[p.site] * (stage.mirror ? -1 : 1) : 0
+  const angle = (offset + p.rotation) * rad
+  c.rotate(-tilt + angle)
   c.shadowBlur = scale * 0.2
   c.shadowOffsetX = -light.x * 3
   c.shadowOffsetY = -light.y * 3
@@ -255,8 +245,8 @@ function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImag
   c.drawImage(material, -w / 2, -h / 2, w, h)
   c.shadowColor = 'transparent'
   c.globalCompositeOperation = 'source-atop'
-  const lx = (light.x * Math.cos(p.rotation * rad) + light.y * Math.sin(p.rotation * rad)) * w * 0.5
-  const ly = (light.y * Math.cos(p.rotation * rad) - light.x * Math.sin(p.rotation * rad)) * h * 0.5
+  const lx = (light.x * Math.cos(angle) + light.y * Math.sin(angle)) * w * 0.5
+  const ly = (light.y * Math.cos(angle) - light.x * Math.sin(angle)) * h * 0.5
   const gloss = c.createLinearGradient(-lx, -ly, lx, ly)
   gloss.addColorStop(0, 'rgba(65,23,9,' + clamp(0.52 - brightness * 0.37, 0.12, 0.5) + ')')
   gloss.addColorStop(0.65, 'rgba(134,68,31,0.035)')
@@ -266,10 +256,37 @@ function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImag
   if (p.item !== 5 && p.item !== 8) {
     shadow(c, lx * 0.52, ly * 0.55, d * 0.16, 0.58, true)
   }
+  c.restore()
+  hideBehindFold(c, p, stage, d)
+}
+
+// Depth is relative. Only a pronounced ridge should cover the outer tips of a
+// setting. A small reusable mask keeps this independent of photo resolution.
+const mask = canvas(24)
+const pixels = mask.createImageData(24, 24)
+function hideBehindFold(c: CanvasRenderingContext2D, p: Piece, { z, scale }: Frame, diameter: number) {
+  const height = z(p.x, p.y) + Math.max(1.3 * scale, diameter * 0.24)
+  const span = diameter * 1.6
+  let covered = false
+  for (let i = 0; i < 24 * 24; i++) {
+    const dx = (((i % 24) - 11.5) * span) / 24
+    const dy = ((Math.floor(i / 24) - 11.5) * span) / 24
+    const rise = z(p.x + dx, p.y + dy) - height
+    const alpha =
+      rise > 0 && dx * dx + dy * dy > diameter * diameter * 0.025
+        ? clamp(rise / (scale * 0.85), 0, 1)
+        : 0
+    pixels.data[i * 4 + 3] = 255 * alpha
+    if (alpha > 0) covered = true
+  }
+  if (!covered) return
+  mask.putImageData(pixels, 0, 0)
+  c.globalCompositeOperation = 'destination-out'
+  c.drawImage(mask.canvas, -span / 2, -span / 2, span, span)
 }
 // Render just the changed piece to a small transparent layer. Dragging reuses it.
 export function layer(p: Piece, stage: Frame, imgs: HTMLImageElement[]) {
-  const pad = Math.ceil((isRing(p) ? 1.35 : 0.95) * p.mm * stage.scale + 22)
+  const pad = Math.ceil((isRing(p) ? 1.35 : 0.95) * p.mm * p.previewScale * stage.scale + 22)
   const c = canvas(pad * 2)
   c.translate(pad, pad)
   if (p.item === null) {
@@ -309,8 +326,8 @@ export function drawMap(
   ctx.restore()
 }
 export function transfer(p: Piece, old: Point[], next: Point[], mirror: boolean) {
-  const prev = sitePoint(p.site, old, mirror),
-    now = sitePoint(p.site, next, mirror)
+  const prev = anchorFor(p.item, p.site, old, mirror),
+    now = anchorFor(p.item, p.site, next, mirror)
   return { ...p, x: now.x + p.x - prev.x, y: now.y + p.y - prev.y }
 }
 export function flipPiece(p: Piece) {

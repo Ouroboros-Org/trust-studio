@@ -1,13 +1,16 @@
 .work {
   display: grid;
   height: calc(100dvh - var(--head));
-  min-height: 540px;
+  min-height: 0;
+  overscroll-behavior: none;
   grid-template-columns: minmax(0, 1fr) clamp(435px, 39vw, 720px);
   overflow: hidden;
 }
 .stage {
   position: relative;
-  overflow: hidden;
+  touch-action: none;
+  overflow: clip;
+  overscroll-behavior: none;
   isolation: isolate;
   display: grid;
   place-items: center;
@@ -146,6 +149,11 @@
 }
 :is(.jewel, .occupied) span {
   position: absolute;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  cursor: grab;
+  touch-action: none;
   left: calc(100% + 28px);
   font-size: 14px;
   line-height: 1.2;
@@ -482,8 +490,18 @@
 @media (max-width: 760px), (max-width: 1150px) and (orientation: portrait) {
   .work {
     grid-template-columns: 100%;
-    grid-template-rows: minmax(0, 1fr) auto;
-    min-height: 672px;
+    grid-template-rows: minmax(0, 1fr) min(
+        46dvh,
+        calc(clamp(332px, 85vw, 378px) + env(safe-area-inset-bottom))
+      );
+  }
+  .rail {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .rail .grid {
+    flex: 1 0 auto;
+    align-items: center;
   }
   .catalogHead {
     padding: 10px var(--pad) 9px;
@@ -654,9 +672,7 @@
   .merch {
     aspect-ratio: 1.29;
   }
-  .work {
-    min-height: 628px;
-  }
+
   .catalogHead {
     padding-block: 6px;
   }
@@ -668,7 +684,6 @@
   .work {
     grid-template-columns: minmax(0, 1fr) 44%;
     grid-template-rows: 100%;
-    min-height: 365px;
   }
   .rail {
     overflow: auto;
@@ -723,12 +738,30 @@
   padding-left: 12px;
 }
 @media (max-height: 685px) and (orientation: portrait) {
+  .work {
+    grid-template-rows: minmax(0, 1fr) min(46dvh, calc(249px + env(safe-area-inset-bottom)));
+  }
+  .adjust {
+    gap: 3px;
+    padding-block: 5px;
+  }
+  .adjust .adjustBody {
+    gap: 3px;
+  }
+  .adjust .primary {
+    min-height: 40px;
+  }
+  .adjust .nudge .icon {
+    min-height: 36px;
+    width: 36px;
+  }
+  .adjust .sliderGrid input {
+    height: 28px;
+  }
   :root {
     --head: calc(52px + env(safe-area-inset-top));
   }
-  .work {
-    min-height: 503px;
-  }
+
   .catalogHead {
     display: flex;
     align-items: center;
@@ -789,7 +822,6 @@
     padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
   }
   .work {
-    min-height: 268px;
     grid-template-columns: 52% 48%;
   }
   .stageTop {
@@ -867,9 +899,6 @@
     top: 0;
     mask-image: linear-gradient(90deg, transparent 0%, black 9%, black 91%, transparent 100%);
   }
-  .stage :is(.jewel, .occupied) span {
-    display: none;
-  }
 }
 
 .resetView {
@@ -892,8 +921,66 @@
   height: 22px;
   background: #ff7a00;
 }
-.dot.occupied span {
-  pointer-events: none;
+.jewel span svg,
+.occupied span svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+}
+.jewel:active,
+.dot.occupied:active {
+  opacity: 1;
+  z-index: 3;
+}
+.jewel:active span,
+.occupied:active span {
+  cursor: grabbing;
+  background: var(--orange);
+  color: var(--ink);
+}
+.turn {
+  position: absolute;
+  touch-action: none;
+  width: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 52%, transparent 55%);
+  color: var(--ink);
+  z-index: 4;
+  cursor: grab;
+  filter: drop-shadow(0 1px 5px #0006);
+}
+.turn:active {
+  cursor: grabbing;
+  opacity: 1;
+  color: var(--hot);
+}
+.nudge .resetSize {
+  margin-right: auto;
+  background: none;
+}
+.adjust header h2 small {
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.adjust .sliderGrid label {
+  font-size: 14px;
+}
+.adjust .nudge small {
+  max-width: 152px;
+}
+@container (max-width:440px) {
+  :is(.jewel, .occupied) span {
+    gap: 4px;
+    padding: 7px 8px;
+    left: calc(100% + 5px);
+  }
+  :is(.jewel, .occupied) .left {
+    right: calc(100% + 5px);
+  }
+  :is(.jewel, .occupied) span:before {
+    width: 11px;
+  }
 }
 @container (max-width:364px) {
   .stageTop {

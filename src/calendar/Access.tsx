@@ -1,21 +1,21 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { shared, remote } from './store'
-export function Access({ children }: { children: ReactNode }) {
-  const [ready, allow] = useState(!shared),
+export function Access({ children }: { children: (studio: string) => ReactNode }) {
+  const [studio, allow] = useState(shared ? '' : 'Studio workspace'),
     [secret, enter] = useState(''),
     [error, report] = useState(''),
     [busy, wait] = useState(shared)
   useEffect(() => {
     if (!shared) return
-    const lock = () => allow(false)
+    const lock = () => allow('')
     window.addEventListener('sessionexpired', lock)
-    remote({ action: 'status' })
-      .then(() => allow(true))
-      .catch(() => allow(false))
+    remote<{ studio: string }>({ action: 'status' })
+      .then((result) => allow(result.studio))
+      .catch(() => allow(''))
       .finally(() => wait(false))
     return () => window.removeEventListener('sessionexpired', lock)
   }, [])
-  if (ready) return children
+  if (studio) return children(studio)
   return (
     <section className="auth">
       <form
@@ -24,9 +24,9 @@ export function Access({ children }: { children: ReactNode }) {
           wait(true)
           report('')
           try {
-            await remote({ action: 'login', key: secret.trim() })
+            const result = await remote<{ studio: string }>({ action: 'login', key: secret.trim() })
             enter('')
-            allow(true)
+            allow(result.studio)
           } catch (error) {
             report(error instanceof Error ? error.message : 'Could not sign in.')
           } finally {
