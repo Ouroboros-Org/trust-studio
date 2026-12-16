@@ -3,7 +3,7 @@ import { ringPath } from '../src/engine/hoop'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { gesture, initial, reframePiece } from '../src/engine/framing'
-import { piece, mirrored, anchors } from '../src/engine/ear'
+import { piece, mirrored, anchors, sites, replaceItem } from '../src/engine/ear'
 import { surfaceAt, registerViews } from '../src/engine/surface'
 
 test('rotating and zooming about the second finger keeps its landmark pinned', () => {
@@ -81,4 +81,33 @@ test('pinching only adjusts the visual fit and turning across 180 degrees stays 
   const rotated = twist(p, start, [origin, { x: 0, y: 100 }])
   assert.equal(rotated.rotation, -95)
   assert.equal(rotated.previewScale, 1)
+})
+
+test('each ring starts at the selected point and mirrors through rotation, sizing and swaps', () => {
+  for (const site of sites) {
+    for (const item of [1, 4]) {
+      const shape = (mirror: boolean, rotation: number) => {
+        const stud = piece(0, site, anchors, mirror)
+        const ring = replaceItem(stud, item, anchors, mirror)
+        const p = { ...ring, rotation, previewScale: 1.08 }
+        const again = replaceItem(p, 0, anchors, mirror)
+        assert.equal(again.x, stud.x)
+        assert.equal(again.y, stud.y)
+        const arc = ringPath(p, { mirror, points: anchors, scale: 13, z: () => 0 })
+        assert.equal(arc.path[0].x, 0)
+        assert.equal(arc.path[0].y, 0)
+        assert.ok(arc.stop > Math.PI && arc.stop < 2 * Math.PI)
+        return arc.path.map((q) => ({
+          x: p.x + arc.cos * q.x - arc.sin * q.y,
+          y: p.y + arc.sin * q.x + arc.cos * q.y,
+        }))
+      }
+      const left = shape(false, 33),
+        right = shape(true, -33)
+      for (const [i, v] of left.entries()) {
+        assert(Math.abs(v.x + right[i].x - 1200) < 0.01, site)
+        assert(Math.abs(v.y - right[i].y) < 0.01, site)
+      }
+    }
+  }
 })

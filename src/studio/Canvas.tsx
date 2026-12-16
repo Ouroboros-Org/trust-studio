@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import {
   clamp,
   distance,
-  sitePoint,
+  anchorFor,
+  replaceItem,
   sites,
   titleFor,
   type Piece,
@@ -19,6 +20,7 @@ type Props = {
   items: Piece[]
   active?: Piece
   targets: boolean
+  product: number | null
   compare: boolean
   pick: (item: Piece) => void
   place: (site: Site) => void
@@ -27,7 +29,18 @@ type Props = {
 }
 type Drag = { point: Point; original?: Piece; pivot?: Point; start?: [Point, Point]; last?: Piece }
 const pct = (x: number) => x / 12 + '%'
-export function Canvas({ stage, items, active, targets, compare, pick, place, commit, preview }: Props) {
+export function Canvas({
+  stage,
+  items,
+  active,
+  targets,
+  product,
+  compare,
+  pick,
+  place,
+  commit,
+  preview,
+}: Props) {
   const surround = useRef<HTMLCanvasElement>(null)
   const bg = useRef<HTMLCanvasElement>(null),
     fg = useRef<HTMLCanvasElement>(null),
@@ -177,10 +190,14 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
           targets &&
           sites.map((site) => {
             const existing = items.find((item) => item.site === site)
-            const p = existing ?? sitePoint(site, stage.points, stage.mirror)
+            const p = existing
+              ? product === null
+                ? existing
+                : replaceItem(existing, product, stage.points, stage.mirror)
+              : anchorFor(product, site, stage.points, stage.mirror)
             return (
               <button
-                className={'dot' + (existing ? ' occupied' : '')}
+                className={'dot' + (existing && product === null ? ' occupied' : '')}
                 key={site}
                 style={{
                   left: pct(p.x),
@@ -192,11 +209,11 @@ export function Canvas({ stage, items, active, targets, compare, pick, place, co
                 data-id={existing?.id}
                 aria-label={'Place at ' + site}
                 onClick={(e) => {
-                  if (!existing || e.detail === 0) place(site)
+                  if (!existing || product !== null || e.detail === 0) place(site)
                 }}
               >
                 <i />
-                {existing && items.length <= 3 && (
+                {existing && product === null && items.length <= 3 && (
                   <span className={p.x < 600 ? 'left' : ''}>
                     <Move />
                     {site}

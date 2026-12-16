@@ -61,6 +61,7 @@ export function anchorFor(item: number | null, site: Site, points: Point[], mirr
   if (item === null || products[item].kind !== 'Hoops') return centre
   const k = clamp(distance(points[12], points[15]) / 802, 0.8, 1.22)
   const dx = (mirror ? -1 : 1) * k
+  if (site === 'Flat') return { x: centre.x + 14 * dx, y: centre.y - 62 * k }
   if (site === 'Tragus') return { x: centre.x - 7 * dx, y: centre.y + 23 * k }
   if (site === 'Conch') return { x: centre.x + 74 * dx, y: centre.y + 34 * k }
   return centre
@@ -72,8 +73,8 @@ export function replaceItem(p: Piece, item: number | null, points: Point[], mirr
   return {
     ...p,
     item,
-    x: p.x + b.x - a.x,
-    y: p.y + b.y - a.y,
+    x: b.x + (p.x - a.x),
+    y: b.y + (p.y - a.y),
     mm: item === null ? 4 : products[item].mm,
     previewScale: 1,
   }
@@ -90,11 +91,7 @@ export const piece = (item: number | null, site: Site, points = anchors, mirror 
   metal: 'Gold',
 })
 export function demoStack() {
-  return [
-    piece(1, 'Helix'),
-    { ...piece(2, 'Upper lobe'), x: 671, y: 752, rotation: -35 },
-    piece(0, 'Lobe'),
-  ]
+  return [piece(1, 'Helix'), { ...piece(2, 'Upper lobe'), x: 671, y: 752 }, piece(0, 'Lobe')]
 }
 export const titleFor = (item: number | null) => (item === null ? 'Placement only' : products[item].name)
 export const total = (stack: Piece[]) =>

@@ -186,6 +186,7 @@ export function Studio({ state, save, book, notice, launch, consumed, fresh }: P
           items={items}
           active={current}
           targets={targets}
+          product={action.mode === 'pick' ? action.item : null}
           compare={compare}
           pick={(p) => act({ mode: 'adjust', id: p.id })}
           place={place}

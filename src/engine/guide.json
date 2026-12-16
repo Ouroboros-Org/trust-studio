@@ -1,17 +1,17 @@
 {
   "positions": {
     "Lobe": [498, 862, 96],
-    "Second lobe": [602, 807, 80],
-    "Upper lobe": [688, 749, 61],
-    "Helix": [769, 332, -26],
-    "Mid helix": [793, 520, 14],
-    "Flat": [683, 320, -45],
+    "Second lobe": [602, 807, 71],
+    "Upper lobe": [688, 749, 55],
+    "Helix": [769, 332, -9],
+    "Mid helix": [793, 520, 29],
+    "Flat": [683, 320, -68],
     "Conch": [615, 592, 23],
     "Tragus": [452, 570, 89],
-    "Forward helix": [520, 299, -150],
+    "Forward helix": [520, 299, 65],
     "Rook": [567, 388, 95],
     "Daith": [546, 487, 104],
-    "Anti-tragus": [509, 727, 80]
+    "Anti-tragus": [509, 727, -89]
   },
   "contour": [
     {

@@ -9,6 +9,7 @@ import {
   type Piece,
   type Point,
   type Shape,
+  type Site,
 } from './ear'
 import { canvas, image, sampleShape } from './fit'
 import type { Original } from './framing'
@@ -150,8 +151,10 @@ function hoop(c: CanvasRenderingContext2D, p: Piece, stage: Frame, gem: HTMLImag
   wire(t * 0.17, '#fff', lx * 0.6 * t, ly * 0.6 * t)
   wire(t * 0.23, '#51240999', -lx * 0.45 * t, -ly * 0.45 * t)
   if (p.item === 4) {
-    for (let i = 0; i < 9; i++) {
-      const pt = curve(start + 0.33 + (i * (Math.min(stop - 0.28, 2.7) - start - 0.33)) / 8),
+    const end = Math.min(stop - 0.28, p.site === 'Daith' ? 3.68 : 2.7)
+    const gaps = p.site === 'Daith' ? 12 : 8
+    for (let i = 0; i <= gaps; i++) {
+      const pt = curve(start + 0.33 + (i * (end - start - 0.33)) / gaps),
         s = t * 1.39
       c.drawImage(gem, pt.x - s / 2, pt.y - s / 2, s, s)
     }
@@ -190,6 +193,21 @@ function finish(img: HTMLImageElement, p: Piece) {
   metals.set(key, c.canvas)
   return c.canvas
 }
+// Orient the marquise fan along each ridge before applying the user's twist.
+const fanAngle: Record<Site, number> = {
+  Lobe: 0,
+  'Second lobe': -18,
+  'Upper lobe': -35,
+  Helix: 34,
+  'Mid helix': 74,
+  Flat: 19,
+  Conch: -62,
+  Tragus: 71,
+  'Forward helix': -55,
+  Rook: 21,
+  Daith: 43,
+  'Anti-tragus': -20,
+}
 function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImageElement) {
   const { scale, light, contrast, z } = stage
   const material = finish(img, p)
@@ -213,10 +231,13 @@ function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImag
     0.31 + contrast * 0.48,
   )
   c.restore()
+  c.save()
   c.translate(dx * scale * 0.6, dy * scale * 0.6)
   c.rotate(tilt)
   c.scale(1 / Math.sqrt(1 + dx * dx + dy * dy), 1)
-  c.rotate(-tilt + p.rotation * rad)
+  const offset = p.item === 2 ? fanAngle[p.site] * (stage.mirror ? -1 : 1) : 0
+  const angle = (offset + p.rotation) * rad
+  c.rotate(-tilt + angle)
   c.shadowBlur = scale * 0.2
   c.shadowOffsetX = -light.x * 3
   c.shadowOffsetY = -light.y * 3
@@ -224,8 +245,8 @@ function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImag
   c.drawImage(material, -w / 2, -h / 2, w, h)
   c.shadowColor = 'transparent'
   c.globalCompositeOperation = 'source-atop'
-  const lx = (light.x * Math.cos(p.rotation * rad) + light.y * Math.sin(p.rotation * rad)) * w * 0.5
-  const ly = (light.y * Math.cos(p.rotation * rad) - light.x * Math.sin(p.rotation * rad)) * h * 0.5
+  const lx = (light.x * Math.cos(angle) + light.y * Math.sin(angle)) * w * 0.5
+  const ly = (light.y * Math.cos(angle) - light.x * Math.sin(angle)) * h * 0.5
   const gloss = c.createLinearGradient(-lx, -ly, lx, ly)
   gloss.addColorStop(0, 'rgba(65,23,9,' + clamp(0.52 - brightness * 0.37, 0.12, 0.5) + ')')
   gloss.addColorStop(0.65, 'rgba(134,68,31,0.035)')
@@ -235,6 +256,33 @@ function stud(c: CanvasRenderingContext2D, p: Piece, stage: Frame, img: HTMLImag
   if (p.item !== 5 && p.item !== 8) {
     shadow(c, lx * 0.52, ly * 0.55, d * 0.16, 0.58, true)
   }
+  c.restore()
+  hideBehindFold(c, p, stage, d)
+}
+
+// Depth is relative. Only a pronounced ridge should cover the outer tips of a
+// setting. A small reusable mask keeps this independent of photo resolution.
+const mask = canvas(24)
+const pixels = mask.createImageData(24, 24)
+function hideBehindFold(c: CanvasRenderingContext2D, p: Piece, { z, scale }: Frame, diameter: number) {
+  const height = z(p.x, p.y) + Math.max(1.3 * scale, diameter * 0.24)
+  const span = diameter * 1.6
+  let covered = false
+  for (let i = 0; i < 24 * 24; i++) {
+    const dx = (((i % 24) - 11.5) * span) / 24
+    const dy = ((Math.floor(i / 24) - 11.5) * span) / 24
+    const rise = z(p.x + dx, p.y + dy) - height
+    const alpha =
+      rise > 0 && dx * dx + dy * dy > diameter * diameter * 0.025
+        ? clamp(rise / (scale * 0.85), 0, 1)
+        : 0
+    pixels.data[i * 4 + 3] = 255 * alpha
+    if (alpha > 0) covered = true
+  }
+  if (!covered) return
+  mask.putImageData(pixels, 0, 0)
+  c.globalCompositeOperation = 'destination-out'
+  c.drawImage(mask.canvas, -span / 2, -span / 2, span, span)
 }
 // Render just the changed piece to a small transparent layer. Dragging reuses it.
 export function layer(p: Piece, stage: Frame, imgs: HTMLImageElement[]) {

@@ -14,15 +14,15 @@ const profiles: Record<Site, [number, number, number]> = {
   Lobe: [0.31, 1, 7],
   'Second lobe': [0.31, 1, 6],
   'Upper lobe': [0.34, 1, 5],
-  Helix: [0.38, -1, 5.4],
-  'Mid helix': [0.35, -1, 4.2],
-  'Forward helix': [0.34, 1, 4],
-  Flat: [0.38, -1, 7],
+  Helix: [0.24, -1, 5.4],
+  'Mid helix': [0.26, -1, 4.2],
+  'Forward helix': [0.26, 1, 4.5],
+  Flat: [0.28, -1, 12],
   Conch: [0.26, -1, 14.4],
   Tragus: [0.31, 1, 5.2],
   Daith: [0.88, -1, 3],
-  Rook: [0.46, 1, 4],
-  'Anti-tragus': [0.44, 1, 3.8],
+  Rook: [0.285, 1, 4],
+  'Anti-tragus': [0.31, 1, 1.8],
 }
 
 export function projection(p: Piece, scale: number, mirror: boolean) {
