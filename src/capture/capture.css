@@ -1,0 +1,147 @@
+dialog.capture {
+  width: min(612px, 96vw);
+  height: min(890px, 96dvh);
+  max-height: 100dvh;
+  background: #171716;
+  color: white;
+  --muted: #c9c7c4;
+  --soft: #302f2c;
+  --hot: #ff8620;
+  color-scheme: dark;
+}
+.capture .sheet {
+  height: 100%;
+  min-height: 475px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto 1fr auto;
+  gap: 12px;
+}
+.captureMeta,
+.captureFoot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.captureMeta {
+  justify-content: space-between;
+}
+.captureMeta button[aria-pressed='true'] {
+  background: white;
+  color: #1b1916;
+}
+.captureMeta > button {
+  padding-inline: 14px;
+  border-radius: 14px;
+}
+.captureFoot {
+  flex-direction: column;
+  text-align: center;
+}
+.captureFoot .row {
+  width: 100%;
+}
+.captureFoot .soft {
+  min-height: 50px;
+}
+.captureFoot progress {
+  height: 7px;
+  width: 62%;
+  margin-bottom: 10px;
+}
+.captureFoot > button {
+  color: #d8d5cf;
+}
+.finder {
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.finder > div {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+  position: relative;
+  background: #0b0b0b;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.finder :is(video, canvas, svg[viewBox='0 0 1200 1200'], .cover) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.finder canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.cover {
+  background: #161411dc;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  text-align: center;
+  gap: 16px;
+  color: white;
+}
+.readout {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #161411d9;
+  padding: 9px 16px;
+  max-width: 92%;
+  width: max-content;
+  border-radius: 24px;
+  text-align: center;
+  font-size: 14px;
+  pointer-events: none;
+}
+@media (max-width: 640px), (max-height: 560px) {
+  dialog.capture {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .capture .sheet {
+    padding: max(11px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  }
+  .captureFoot .row {
+    gap: 4px;
+  }
+}
+@media (max-height: 680px) and (orientation: landscape) and (min-width: 540px) {
+  dialog.capture {
+    width: min(100%, 1080px);
+    height: 100dvh;
+  }
+  .capture .sheet {
+    min-height: 312px;
+    grid-template-columns: minmax(0, 1fr) max(260px, 41%);
+    grid-template-rows: auto auto 1fr;
+    padding: 8px max(14px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+      max(14px, env(safe-area-inset-left));
+    gap: 5px 15px;
+  }
+  .capture .sheet > :not(.finder) {
+    grid-column: 2;
+  }
+  .finder {
+    grid-area: 1/1/-1/2;
+  }
+  .captureFoot {
+    align-self: center;
+    gap: 5px;
+  }
+  .captureFoot .primary {
+    padding-inline: 9px;
+  }
+}
