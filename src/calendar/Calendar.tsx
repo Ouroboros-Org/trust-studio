@@ -21,6 +21,9 @@ import { picture, type Plan } from '../studio/plan'
 import { Sheet, Icon } from '../ui'
 import { erase, get, list, now, save, shared, zone } from './store'
 import { download, eventFile, message, previewFile } from './export'
+import type { Client } from '../main'
+import { Today } from './Today'
+import { Clients } from './Clients'
 import './calendar.css'
 
 type Props = {
@@ -30,17 +33,21 @@ type Props = {
   initialDay?: string
   finish: (day: string) => void
   notice: (msg: string) => void
-  fresh: () => void
+  fresh: (client?: Client) => void
+  today: () => void
+  tryItem: (id: number) => void
+  started: boolean
+  client?: Client
 }
-function seed(plan: Plan): Booking {
+function seed(plan: Plan, person?: Client): Booking {
   const moment = now()
   return {
     id: crypto.randomUUID(),
     day: moment.minute >= 1050 ? shift(moment.day, 1) : moment.day,
     minute: -1,
     duration: 30,
-    client: '',
-    contact: '',
+    client: person?.client ?? '',
+    contact: person?.contact ?? '',
     notes: '',
     map: plan.map,
     side: plan.side,
@@ -272,16 +279,30 @@ function Details({
     </Sheet>
   )
 }
-export function Calendar({ tab, plan, back, finish, notice, fresh, initialDay }: Props) {
+export function Calendar({
+  tab,
+  plan,
+  back,
+  finish,
+  notice,
+  fresh,
+  initialDay,
+  client,
+  started,
+  today,
+  tryItem,
+}: Props) {
+  const [active, view] = useState<string>()
   const [entries, put] = useState<Entry[]>([]),
     [loading, load] = useState(true),
     [error, report] = useState('')
-  const [form, setForm] = useState<Booking | undefined>(() => (tab === 'Book' ? seed(plan) : undefined))
+  const [form, setForm] = useState<Booking | undefined>(() =>
+    tab === 'Book' ? seed(plan, client) : undefined,
+  )
   const [selected, select] = useState<Booking>(),
     [confirmed, confirm] = useState(false),
     [busy, wait] = useState(false)
-  const [day, changeDay] = useState(initialDay ?? now().day),
-    [query, search] = useState('')
+  const [day, changeDay] = useState(initialDay ?? now().day)
   const [image, photo] = useState<string>(),
     [include, attach] = useState(plan.map || !!plan.photo.sample)
   const [issue, warn] = useState('')
@@ -359,12 +380,7 @@ export function Calendar({ tab, plan, back, finish, notice, fresh, initialDay }:
       wait(false)
     }
   }
-  const clients = tab === 'Clients'
-  const rows = clients
-    ? entries
-        .filter((b) => (b.client + ' ' + b.contact).toLowerCase().includes(query.trim().toLowerCase()))
-        .reverse()
-    : entries.filter((b) => b.day === day)
+  const rows = entries.filter((b) => b.day === day)
   async function open(id: string) {
     if (busy) return
     wait(true)
@@ -380,7 +396,7 @@ export function Calendar({ tab, plan, back, finish, notice, fresh, initialDay }:
     }
   }
   const banner = !shared && (
-    <p className="demoNote">Demo · Saved in this browser only. Use sample client details and photos.</p>
+    <p className="demoNote">Saved in this browser only. Use test client details.</p>
   )
   const problem = error && (
     <div role="alert">
@@ -511,56 +527,65 @@ export function Calendar({ tab, plan, back, finish, notice, fresh, initialDay }:
       </form>
     )
   return (
-    <div className="calendar diary">
-      <header className="pageTitle">
-        <h1>{clients ? 'Clients' : 'Calendar'}</h1>
-        <button className="soft" onClick={fresh}>
-          <Plus />
-          New fitting
-        </button>
-      </header>
-      {banner}
+    <div className={tab === 'Today' ? 'home' : 'calendar diary'}>
       {problem}
-      {clients ? (
-        <input
-          type="search"
-          aria-label="Search clients"
-          placeholder="Search by name, phone or email"
-          value={query}
-          onChange={(e) => search(e.target.value)}
+      {tab === 'Today' ? (
+        <Today
+          entries={entries}
+          loading={loading || !!error}
+          open={open}
+          started={started}
+          fresh={() => fresh()}
+          resume={back}
+          calendar={today}
+          tryItem={tryItem}
+        />
+      ) : tab === 'Clients' ? (
+        <Clients
+          active={active}
+          view={view}
+          entries={entries}
+          loading={loading}
+          open={open}
+          fresh={fresh}
         />
       ) : (
-        <Dates entries={entries} day={day} choose={changeDay} />
-      )}
-      <div className="sectionLine">
-        <h3>
-          {clients
-            ? 'Client appointments'
-            : displayDay(day, { weekday: 'long', day: 'numeric', month: 'short' })}
-        </h3>
-        {!clients && <button onClick={() => changeDay(current.day)}>Today</button>}
-      </div>
-      {rows.map((b) => (
-        <button key={b.id} className="entry" onClick={() => open(b.id)} disabled={busy}>
-          <div>
-            <b>{clients ? displayDay(b.day) : clock(b.minute)}</b>
-            <small>{clients ? clock(b.minute) : b.duration + ' min'}</small>
+        <>
+          <header className="pageTitle">
+            <h1>Calendar</h1>
+            <button className="soft" onClick={() => fresh()}>
+              <Plus />
+              New fitting
+            </button>
+          </header>
+          <Dates entries={entries} day={day} choose={changeDay} />
+          <div className="sectionLine">
+            <h3>{displayDay(day, { weekday: 'long', day: 'numeric', month: 'short' })}</h3>
+            <button onClick={() => changeDay(current.day)}>Jump to today</button>
           </div>
-          <div className="grow">
-            <b>{b.client}</b>
-            <small>
-              {b.side} ear · {b.items.map((p) => p.site).join(', ')}
-            </small>
-          </div>
-          <span>{amount(b)}</span>
-          <ArrowRight />
-        </button>
-      ))}
-      {!rows.length && !error && (
-        <div className="empty">
-          {loading ? 'Loading appointments…' : query ? 'No matching clients.' : 'No appointments yet.'}
-          <button onClick={back}>Open fitting</button>
-        </div>
+          {rows.map((b) => (
+            <button key={b.id} className="entry" onClick={() => open(b.id)} disabled={busy}>
+              <div>
+                <b>{clock(b.minute)}</b>
+                <small>{b.duration + ' min'}</small>
+              </div>
+              <div className="grow">
+                <b>{b.client}</b>
+                <small>
+                  {b.side} ear · {b.items.map((p) => p.site).join(', ')}
+                </small>
+              </div>
+              <span>{amount(b)}</span>
+              <ArrowRight />
+            </button>
+          ))}
+          {!rows.length && !error && (
+            <div className="empty">
+              {loading ? 'Loading appointments…' : 'No appointments on this day.'}
+              <button onClick={back}>Open fitting</button>
+            </div>
+          )}
+        </>
       )}
       {selected && (
         <Details

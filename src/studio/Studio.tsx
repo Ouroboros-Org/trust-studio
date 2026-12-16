@@ -51,6 +51,9 @@ import {
 type Props = {
   state: History
   save: (h: History) => void
+  launch: { source?: Input; product?: number }
+  consumed: () => void
+  fresh: () => void
   book: () => void
   notice: (msg: string) => void
 }
@@ -68,7 +71,7 @@ function readSaved() {
     return []
   }
 }
-export function Studio({ state, save, book, notice }: Props) {
+export function Studio({ state, save, book, notice, launch, consumed, fresh }: Props) {
   const { current: plan } = state
   const stage = useMemo(() => scene(plan), [plan.photo, plan.map, plan.side])
   const [action, act] = useState<Action>(browse)
@@ -76,6 +79,14 @@ export function Studio({ state, save, book, notice }: Props) {
   const [compare, setCompare] = useState(false)
   const [open, show] = useState<'side' | 'sites' | 'stack'>()
   const [input, load] = useState<Input>()
+  useEffect(() => {
+    if (launch.source || launch.product !== undefined) {
+      reset()
+      if (launch.product !== undefined) act({ mode: 'pick', item: launch.product })
+      if (launch.source) load(launch.source)
+      consumed()
+    }
+  }, [launch])
   const [kind, filter] = useState('All')
   const [saved, favourite] = useState(readSaved)
   const [search, find] = useState<string>()
@@ -420,6 +431,16 @@ export function Studio({ state, save, book, notice }: Props) {
           >
             <ImageUp />
             Upload a photo
+          </button>
+          <button
+            className="listBtn"
+            onClick={() => {
+              show(undefined)
+              fresh()
+            }}
+          >
+            <ScanLine />
+            New fitting
           </button>
           <button className="listBtn" onClick={map}>
             <MapPin />
